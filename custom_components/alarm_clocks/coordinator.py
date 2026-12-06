@@ -119,11 +119,21 @@ class AlarmClockCoordinator(DataUpdateCoordinator[AlarmClockSnapshot]):
         else:
             # Only resume after startup so that the scripts and entities the
             # actions refer to are guaranteed to be loaded.
-            self._unsubs.append(
-                self.hass.bus.async_listen_once(
-                    EVENT_HOMEASSISTANT_STARTED, self._handle_started
-                )
+            # listen_once drops its listener when the event fires. Forget the
+            # cancel callback there too: shutdown still walks `_unsubs`, and
+            # canceling a listener that is already gone makes core log
+            # `ValueError: list.remove(x): x not in list`.
+            cancel_started: CALLBACK_TYPE | None = None
+
+            async def _on_started(event: Event) -> None:
+                if cancel_started is not None and cancel_started in self._unsubs:
+                    self._unsubs.remove(cancel_started)
+                await self._handle_started(event)
+
+            cancel_started = self.hass.bus.async_listen_once(
+                EVENT_HOMEASSISTANT_STARTED, _on_started
             )
+            self._unsubs.append(cancel_started)
             self._async_push()
 
     async def async_shutdown(self) -> None:
