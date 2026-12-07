@@ -86,6 +86,11 @@ phase follows the new alarm time as long as its pre start has already
 passed. Otherwise it ends and starts over at the new pre start; its actions
 keep running in between.
 
+When the pre start has already passed without a pre phase — the alarm clock
+was switched on inside the pre window, the pre offset or the alarm time
+changed so that the pre start lies behind, or Home Assistant was down at the
+pre start — the pre phase starts right away, with its event and its actions.
+
 ## Alarm sound
 
 Pick a media player and a ringtone, in the card or through
