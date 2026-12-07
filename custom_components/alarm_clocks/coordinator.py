@@ -400,6 +400,11 @@ class AlarmClockCoordinator(DataUpdateCoordinator[AlarmClockSnapshot]):
         # Otherwise it ends and starts over at the new pre start. Ending it
         # only changes the state; its actions keep running, stopping them is
         # reserved for switching the alarm clock off.
+        # When the pre start has passed without a pre phase — the alarm clock
+        # was switched on inside the window, the pre offset grew past now, the
+        # alarm moved closer, or Home Assistant was down at the pre start —
+        # the pre phase starts right away, through its timer, so that it fires
+        # its event and runs its actions like one that started on time.
         pre_at: datetime | None = None
         pre_start = (
             next_regular - timedelta(minutes=self.config.pre_offset)
@@ -413,6 +418,8 @@ class AlarmClockCoordinator(DataUpdateCoordinator[AlarmClockSnapshot]):
             self.runtime.pre_until = None
         elif self.runtime.pre_until is not None:
             self.runtime.pre_until = next_regular
+        else:
+            pre_at = now
         self._async_set_timer(TIMER_PRE, pre_at, self._handle_pre)
 
         self._async_set_timer(

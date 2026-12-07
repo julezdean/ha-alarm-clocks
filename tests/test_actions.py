@@ -24,6 +24,7 @@ from custom_components.alarm_clocks.const import (
     CONF_ALARM_ACTIONS,
     CONF_DAYS,
     CONF_DISMISS_ACTIONS,
+    CONF_ENABLED,
     CONF_POST_ACTIONS,
     CONF_POST_OFFSET,
     CONF_POST_TIMEOUT,
@@ -32,6 +33,7 @@ from custom_components.alarm_clocks.const import (
     DOMAIN,
     EVENT_ALARM_TRIGGERED,
     EVENT_DISMISSED,
+    EVENT_PRE_TRIGGER,
     STATE_ARMED,
     STATE_DISABLED,
     STATE_POST_ACTIVE,
@@ -653,3 +655,95 @@ async def test_moving_the_alarm_past_the_pre_window_starts_it_over(
     await _until(lambda: len(started) == 1)
     assert coordinator.state == STATE_PRE_ACTIVE
     assert len(started) == 1
+
+
+async def test_switching_on_inside_the_pre_window_starts_the_pre_phase(
+    hass: HomeAssistant, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Switched on after the pre start, the pre phase starts right away, actions included."""
+    entry = await _setup(
+        hass,
+        config_entry,
+        **{CONF_ENABLED: False, CONF_PRE_OFFSET: 30, CONF_PRE_ACTIONS: _long("pre")},
+    )
+    coordinator = entry.runtime_data
+    freezer.move_to("2026-01-06 06:45:00-08:00")
+    started = _record(hass, "pre_started", EVENT_PRE_TRIGGER)
+
+    await coordinator.async_set_enabled(True)
+    async_fire_time_changed(hass)  # the pre timer is due at once
+    await _until(lambda: len(started) == 2)
+
+    assert coordinator.state == STATE_PRE_ACTIVE
+    assert coordinator.runtime.pre_until == coordinator.next_alarm
+    assert sorted(event.event_type for event in started) == [
+        EVENT_PRE_TRIGGER,
+        "pre_started",
+    ]
+
+
+async def test_a_longer_pre_offset_that_has_passed_starts_the_pre_phase(
+    hass: HomeAssistant, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """A pre offset that reaches back past now starts the pre phase at once."""
+    entry = await _setup(hass, config_entry, **{CONF_PRE_ACTIONS: _long("pre")})
+    coordinator = entry.runtime_data
+    alarm = coordinator.next_alarm
+    freezer.move_to(alarm - timedelta(minutes=15))
+    started = _record(hass, "pre_started")
+
+    await coordinator.async_set_options(**{CONF_PRE_OFFSET: 30})
+    async_fire_time_changed(hass)  # the pre timer is due at once
+    await _until(lambda: len(started) == 1)
+
+    assert len(started) == 1
+    assert coordinator.state == STATE_PRE_ACTIVE
+    assert coordinator.runtime.pre_until == alarm
+
+
+async def test_moving_the_alarm_closer_past_the_pre_start_starts_the_pre_phase(
+    hass: HomeAssistant, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Moved closer while armed, the alarm whose pre start has passed gets its pre phase."""
+    entry = await _setup(
+        hass, config_entry, **{CONF_PRE_OFFSET: 20, CONF_PRE_ACTIONS: _long("pre")}
+    )
+    coordinator = entry.runtime_data
+    alarm = coordinator.next_alarm
+    freezer.move_to(alarm - timedelta(minutes=30))  # 06:30, before the pre start
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert coordinator.state == STATE_ARMED
+    started = _record(hass, "pre_started")
+
+    # 06:45 has its pre start at 06:25, already passed.
+    await coordinator.async_set_alarm(alarm_time=(alarm - timedelta(minutes=15)).time())
+    async_fire_time_changed(hass)  # the pre timer is due at once
+    await _until(lambda: len(started) == 1)
+
+    assert len(started) == 1
+    assert coordinator.state == STATE_PRE_ACTIVE
+    assert coordinator.runtime.pre_until == alarm - timedelta(minutes=15)
+
+
+async def test_pre_start_missed_during_downtime_is_caught_up(
+    hass: HomeAssistant, config_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
+) -> None:
+    """Home Assistant was down at the pre start: the pre phase starts after the restart."""
+    entry = await _setup(
+        hass, config_entry, **{CONF_PRE_OFFSET: 20, CONF_PRE_ACTIONS: _long("pre")}
+    )
+    alarm = entry.runtime_data.next_alarm
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    freezer.move_to(alarm - timedelta(minutes=10))
+    started = _record(hass, "pre_started")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass)  # the pre timer is due at once
+    await _until(lambda: len(started) == 1)
+
+    assert len(started) == 1
+    assert entry.runtime_data.state == STATE_PRE_ACTIVE
+    assert entry.runtime_data.runtime.pre_until == alarm

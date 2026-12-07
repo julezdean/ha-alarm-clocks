@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 versioning [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The pre phase no longer goes missing when its start has already passed
+  without one: switching the alarm clock on inside the pre window, raising
+  the pre offset past now, moving the alarm closer, or a Home Assistant
+  restart across the pre start. The pre phase now starts right away in these
+  cases, with its event and its actions, as if it had started on time
+  (#10, reported and first fixed by @geertmeersman).
+
 ## [3.1.0] - 2026-11-12
 
 The alarm clock can now ring by itself: pick a media player and a ringtone,
