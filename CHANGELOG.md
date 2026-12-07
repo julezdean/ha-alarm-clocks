@@ -14,6 +14,11 @@ versioning [Semantic Versioning](https://semver.org/).
   restart across the pre start. The pre phase now starts right away in these
   cases, with its event and its actions, as if it had started on time
   (#10, reported and first fixed by @geertmeersman).
+- Reloading or removing an alarm clock that was set up while Home Assistant
+  was starting no longer logs `Unable to remove unknown job listener` with a
+  `ValueError` traceback. The listener that waits for the start removes
+  itself once Home Assistant has started, and the unload tried to remove it
+  a second time (#15, by @EReaso).
 
 ## [3.1.0] - 2026-11-12
 
