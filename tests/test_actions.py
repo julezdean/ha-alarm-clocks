@@ -15,7 +15,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from homeassistant.core import Event, HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
@@ -93,10 +93,21 @@ async def _setup(
 
 
 def _record(hass: HomeAssistant, *event_types: str) -> list[Event]:
-    """Collect the events of the given types."""
+    """Collect the events of the given types, in the order they are fired.
+
+    The listener has to be a callback. A plain events.append is neither a
+    callback nor a coroutine, so Home Assistant runs it in the executor, one
+    thread per event, and events fired back to back could land in the list
+    in either order.
+    """
     events: list[Event] = []
+
+    @callback
+    def _append(event: Event) -> None:
+        events.append(event)
+
     for event_type in event_types:
-        hass.bus.async_listen(event_type, events.append)
+        hass.bus.async_listen(event_type, _append)
     return events
 
 
