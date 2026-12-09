@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 versioning [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Voice control through a conversation agent that uses the Assist API: tools
+  to list the alarm clocks, set the time and weekdays, switch one off, rename
+  one, snooze and dismiss. Home Assistant versions without LLM tools
+  platforms ignore them.
+
 ## [3.1.1] - 2026-12-08
 
 ### Fixed
