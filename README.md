@@ -254,6 +254,30 @@ the entity registry. An alarm clock without any visible entities there — for
 example because they were all disabled — is left out of the card rather than
 shown broken.
 
+## Voice control
+
+With a conversation agent that uses the Assist API ("Assist" under
+**Control Home Assistant** in the agent's options, for example an LLM
+agent), the alarm clocks can be handled by voice in any language the agent
+understands: "wake me up at 7:30", "set the alarm for weekdays", "which
+alarms do I have", "snooze ten minutes", "rename the alarm to Weekend".
+
+The integration offers the agent six tools:
+
+| Tool | Effect |
+| --- | --- |
+| `alarm_clocks__list_alarms` | Name, state, time, weekdays and next alarm of every alarm clock |
+| `alarm_clocks__set_alarm` | Set the time and optionally the weekdays, and switch the alarm clock on; left-out weekdays stay as they are, an empty list makes it a one-shot alarm |
+| `alarm_clocks__turn_off_alarm` | Switch the alarm clock off, keeping time and weekdays |
+| `alarm_clocks__rename_alarm` | Rename the alarm clock, as **Reconfigure** does |
+| `alarm_clocks__snooze` | Snooze the ringing alarm, optionally for a number of minutes |
+| `alarm_clocks__dismiss` | Dismiss the ringing or snoozed alarm |
+
+With one alarm clock the agent needs no name; with more, it names the one it
+means, and a wrong name returns the list of names. Creating or deleting an
+alarm clock stays in the UI. This needs a Home Assistant version with LLM
+tools platforms; older versions ignore it.
+
 ## Services
 
 | Service | Effect |
